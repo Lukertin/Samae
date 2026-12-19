@@ -1,3 +1,4 @@
+
 name: Build IPA
 
 on:
@@ -28,6 +29,7 @@ jobs:
     env:
       REF: ${{ github.event.release.tag_name || inputs.ref || github.ref }}
       TAG: ${{ github.event.release.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -47,21 +49,41 @@ jobs:
 
       - name: Build IPA
         id: build
+        shell: bash
         run: |
           VERSION=$(grep -m1 'MARKETING_VERSION:' project.yml | awk '{print $2}' | tr -d '"')
           VERSION="${VERSION:-0.1.0}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+          set +e
           xcodebuild -project Samae.xcodeproj -scheme Samae \
             -configuration Release -sdk iphoneos ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
-            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "Xcode build failed with exit code $BUILD_STATUS"
+            exit "$BUILD_STATUS"
+          fi
 
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$RUNNER_TEMP/build/Samae.app" "$RUNNER_TEMP/ipa/Payload/"
           IPA_PATH="$RUNNER_TEMP/Samae_${VERSION}.ipa"
           (cd "$RUNNER_TEMP/ipa" && zip -qr "$IPA_PATH" Payload)
           echo "ipa=$IPA_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Samae-Build-Log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
