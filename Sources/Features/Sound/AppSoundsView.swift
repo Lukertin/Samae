@@ -69,6 +69,7 @@ struct AppSoundsView: View {
     private func reload() async {
         loading = true
         defer { loading = false }
+
         apps = await Task.detached(priority: .userInitiated) {
             AppSoundsStore.applications()
         }.value
@@ -79,6 +80,7 @@ struct AppSoundsView: View {
 
 struct AppSoundsDetailView: View {
     let app: AppSoundApp
+
     @AppStorage(AppThemeStore.key) private var themeID = "default"
     @StateObject private var player = AppSoundPreviewPlayer()
     @State private var files: [AppSoundFile] = []
@@ -102,14 +104,12 @@ struct AppSoundsDetailView: View {
                     .themedCard()
             } else {
                 Section {
-    ForEach(files) { file in
-        fileRow(file).themedCard()
-    }
-} header: {
-    Text(L("Audio files"))
-} footer: {
-    Text(L("Supported formats: caf, aif, m4a, m4r, wav, mp3, aac."))
-}    }
+                    ForEach(files) { file in
+                        fileRow(file)
+                            .themedCard()
+                    }
+                } header: {
+                    Text(L("Audio files"))
                 } footer: {
                     Text(L("Supported formats: caf, aif, m4a, m4r, wav, mp3, aac."))
                 }
@@ -132,7 +132,9 @@ struct AppSoundsDetailView: View {
             DocumentPicker(
                 contentTypes: documentTypes,
                 onPick: { url in
-                    Task { await apply(url: url, to: target) }
+                    Task {
+                        await apply(url: url, to: target)
+                    }
                 }
             )
         }
@@ -150,7 +152,9 @@ struct AppSoundsDetailView: View {
                     .transition(.opacity)
             }
         }
-        .onDisappear { player.stop() }
+        .onDisappear {
+            player.stop()
+        }
     }
 
     private var documentTypes: [UTType] {
@@ -213,7 +217,9 @@ struct AppSoundsDetailView: View {
 
                     if AppSoundsStore.hasBackup(for: file, in: app) {
                         Button(role: .destructive) {
-                            Task { await restore(file) }
+                            Task {
+                                await restore(file)
+                            }
                         } label: {
                             Label(
                                 L("Restore original"),
@@ -354,3 +360,5 @@ private struct DocumentPicker: UIViewControllerRepresentable {
         }
     }
 }
+
+
