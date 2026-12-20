@@ -1,46 +1,15 @@
 
-
-
-      - name: Build IPA
-        id: build
-        shell: bash
-        run: |
-          VERSION=$(grep -m1 'MARKETING_VERSION:' project.yml | awk '{print $2}' | tr -d '"')
-          VERSION="${VERSION:-0.1.0}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-          set +e
-          xcodebuild -project Samae.xcodeproj -scheme Samae \
-            -configuration Release -sdk iphoneos ARCHS=arm64 \
-            CODE_SIGNING_ALLOWED=NO \
-            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build \
-            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
-
-          BUILD_STATUS=${PIPESTATUS[0]}
-          set -e
-
-          echo ""
-          echo "========== BUILD ERRORS =========="
-          grep -n -B 3 -A 5 "error:" "$RUNNER_TEMP/xcodebuild.log" || true
-          echo "========== END BUILD ERRORS =========="
-
-          if [ "$BUILD_STATUS" -ne 0 ]; then
-            exit "$BUILD_STATUS"
-          fi
-
-          mkdir -p "$RUNNER_TEMP/ipa/Payload"
-          cp -R "$RUNNER_TEMP/build/Samae.app" "$RUNNER_TEMP/ipa/Payload/"
-          IPA_PATH="$RUNNER_TEMP/Samae_${VERSION}.ipa"
-          (cd "$RUNNER_TEMP/ipa" && zip -qr "$IPA_PATH" Payload)
-          echo "ipa=$IPA_PATH" >> "$GITHUB_OUTPUT"
+name: Build IPA
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     tags:
       - "v*"
   pull_request:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       ref:
@@ -60,8 +29,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     env:
-      REF: ${{ github.event.release.tag_name || inputs.ref || github.ref }}
-      TAG: ${{ github.event.release.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+      REF: ${{ inputs.ref || github.ref }}
+      TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
 
     steps:
       - name: Checkout source
@@ -98,8 +67,12 @@ jobs:
           BUILD_STATUS=${PIPESTATUS[0]}
           set -e
 
+          echo ""
+          echo "========== BUILD ERRORS =========="
+          grep -n -B 3 -A 5 "error:" "$RUNNER_TEMP/xcodebuild.log" || true
+          echo "========== END BUILD ERRORS =========="
+
           if [ "$BUILD_STATUS" -ne 0 ]; then
-            echo "Xcode build failed with exit code $BUILD_STATUS"
             exit "$BUILD_STATUS"
           fi
 
@@ -136,4 +109,3 @@ jobs:
             gh release create "$TAG" --verify-tag --title "Samae $TAG" --generate-notes
           fi
           gh release upload "$TAG" "$IPA" --clobber
-
