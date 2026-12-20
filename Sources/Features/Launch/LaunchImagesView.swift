@@ -1,3 +1,4 @@
+
 // SPDX-License-Identifier: GPL-3.0-only
 //
 //  LaunchImagesView.swift
@@ -17,8 +18,10 @@ struct LaunchImagesView: View {
 
     private var filtered: [LaunchImageApp] {
         guard !query.isEmpty else { return apps }
-        return apps.filter { $0.name.localizedCaseInsensitiveContains(query)
-                          || $0.bundleID.localizedCaseInsensitiveContains(query) }
+        return apps.filter {
+            $0.name.localizedCaseInsensitiveContains(query)
+                || $0.bundleID.localizedCaseInsensitiveContains(query)
+        }
     }
 
     var body: some View {
@@ -41,7 +44,9 @@ struct LaunchImagesView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(app.name).font(.body)
-                                Text(app.bundleID).font(.caption).foregroundStyle(.secondary)
+                                Text(app.bundleID)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 4)
                         }
@@ -55,7 +60,11 @@ struct LaunchImagesView: View {
             }
 
             if let errorMessage {
-                Section { Text(errorMessage).foregroundStyle(.red).themedCard() }
+                Section {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+                        .themedCard()
+                }
             }
         }
         .navigationTitle(L("App Launch Images"))
@@ -69,9 +78,11 @@ struct LaunchImagesView: View {
     private func reload() async {
         loading = true
         defer { loading = false }
+
         let list = await Task.detached(priority: .userInitiated) {
             LaunchImagesStore.applications()
         }.value
+
         apps = list
     }
 }
@@ -80,6 +91,7 @@ struct LaunchImagesView: View {
 
 struct LaunchImagesDetailView: View {
     let app: LaunchImageApp
+
     @AppStorage(AppThemeStore.key) private var themeID = "default"
     @State private var slots: [LaunchImageSlot] = []
     @State private var loading = true
@@ -104,18 +116,24 @@ struct LaunchImagesDetailView: View {
                         .themedCard()
                 }
             } else {
-                Section(L("Snapshots")) {
+                Section {
                     ForEach(slots) { slot in
                         slotRow(slot)
                             .themedCard()
                     }
+                } header: {
+                    Text(L("Snapshots"))
                 } footer: {
                     Text(L("Tap a snapshot to replace it with a photo. The original is kept."))
                 }
             }
 
             if let loadError {
-                Section { Text(loadError).foregroundStyle(.red).themedCard() }
+                Section {
+                    Text(loadError)
+                        .foregroundStyle(.red)
+                        .themedCard()
+                }
             }
         }
         .navigationTitle(app.name)
@@ -123,9 +141,14 @@ struct LaunchImagesDetailView: View {
         .themedScreenBackground(themeID)
         .task { await reload() }
         .refreshable { await reload() }
-        .photosPicker(isPresented: Binding(get: { selectedSlot != nil && pickerItem == nil },
-                                           set: { if !$0 { selectedSlot = nil } }),
-                      selection: $pickerItem, matching: .images)
+        .photosPicker(
+            isPresented: Binding(
+                get: { selectedSlot != nil && pickerItem == nil },
+                set: { if !$0 { selectedSlot = nil } }
+            ),
+            selection: $pickerItem,
+            matching: .images
+        )
         .onChange(of: pickerItem) { _, item in
             guard let item, let slot = selectedSlot else { return }
             Task { await apply(item: item, to: slot) }
@@ -134,34 +157,54 @@ struct LaunchImagesDetailView: View {
             if let toast {
                 Text(toast)
                     .font(.footnote)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        .thinMaterial,
+                        in: RoundedRectangle(cornerRadius: 10)
+                    )
                     .padding(.bottom, 20)
                     .transition(.opacity)
             }
         }
     }
 
-    @ViewBuilder private func slotRow(_ slot: LaunchImageSlot) -> some View {
+    @ViewBuilder
+    private func slotRow(_ slot: LaunchImageSlot) -> some View {
         HStack(spacing: 12) {
             if let img = LaunchImagesStore.previewImage(for: slot) {
                 Image(uiImage: img)
-                    .resizable().scaledToFill()
+                    .resizable()
+                    .scaledToFill()
                     .frame(width: 56, height: 56)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(.quaternary)
+                    )
             } else {
                 RoundedRectangle(cornerRadius: 8)
                     .fill(.quaternary)
                     .frame(width: 56, height: 56)
-                    .overlay(Image(systemName: "photo").foregroundStyle(.secondary))
+                    .overlay {
+                        Image(systemName: "photo")
+                            .foregroundStyle(.secondary)
+                    }
             }
+
             VStack(alignment: .leading, spacing: 2) {
-                Text(slot.fileName).font(.footnote).lineLimit(1).truncationMode(.middle)
+                Text(slot.fileName)
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
                 Text("\(slot.width)×\(slot.height) • \(sizeString(slot.bytes))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+
             Spacer(minLength: 0)
+
             if busySlot == slot.id {
                 ProgressView()
             } else {
@@ -169,13 +212,20 @@ struct LaunchImagesDetailView: View {
                     Button {
                         selectedSlot = slot
                     } label: {
-                        Label(L("Replace with photo"), systemImage: "photo.badge.arrow.down")
+                        Label(
+                            L("Replace with photo"),
+                            systemImage: "photo.badge.arrow.down"
+                        )
                     }
+
                     if LaunchImagesStore.hasBackup(for: slot, in: app) {
                         Button(role: .destructive) {
                             Task { await restore(slot) }
                         } label: {
-                            Label(L("Restore original"), systemImage: "arrow.uturn.backward")
+                            Label(
+                                L("Restore original"),
+                                systemImage: "arrow.uturn.backward"
+                            )
                         }
                     }
                 } label: {
@@ -189,10 +239,12 @@ struct LaunchImagesDetailView: View {
     private func reload() async {
         loading = true
         defer { loading = false }
+
         do {
             let found = try await Task.detached(priority: .userInitiated) {
                 try LaunchImagesStore.slots(for: app)
             }.value
+
             slots = found
             loadError = nil
         } catch {
@@ -205,15 +257,18 @@ struct LaunchImagesDetailView: View {
         selectedSlot = nil
         busySlot = slot.id
         defer { busySlot = nil }
+
         do {
             guard let data = try await item.loadTransferable(type: Data.self),
                   let image = UIImage(data: data) else {
                 showToast(L("Could not read that photo."))
                 return
             }
+
             try await Task.detached(priority: .userInitiated) {
                 try LaunchImagesStore.apply(image, to: slot, in: app)
             }.value
+
             showToast(L("Replaced."))
             await reload()
         } catch {
@@ -224,10 +279,12 @@ struct LaunchImagesDetailView: View {
     private func restore(_ slot: LaunchImageSlot) async {
         busySlot = slot.id
         defer { busySlot = nil }
+
         do {
             try await Task.detached(priority: .userInitiated) {
                 try LaunchImagesStore.restore(slot, in: app)
             }.value
+
             showToast(L("Restored."))
             await reload()
         } catch {
@@ -236,14 +293,22 @@ struct LaunchImagesDetailView: View {
     }
 
     private func showToast(_ text: String) {
-        withAnimation(.easeOut(duration: 0.2)) { toast = text }
+        withAnimation(.easeOut(duration: 0.2)) {
+            toast = text
+        }
+
         Task {
             try? await Task.sleep(nanoseconds: 1_600_000_000)
-            withAnimation(.easeIn(duration: 0.2)) { toast = nil }
+            withAnimation(.easeIn(duration: 0.2)) {
+                toast = nil
+            }
         }
     }
 
     private func sizeString(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        ByteCountFormatter.string(
+            fromByteCount: bytes,
+            countStyle: .file
+        )
     }
 }
