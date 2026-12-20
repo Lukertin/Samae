@@ -18,10 +18,12 @@ private enum StatusPresetIntentError: LocalizedError {
 
 struct ApplyStatusPresetIntent: AppIntent {
     static var title: LocalizedStringResource = "Apply Status Bar Preset"
+
     static var description = IntentDescription(
-        "Apply a saved Samae status bar preset and refresh SpringBoard."
+        "Apply a saved Samae status bar preset."
     )
-    static var openAppWhenRun: Bool = true
+
+    static var openAppWhenRun = true
 
     @Parameter(title: "Preset Name")
     var presetName: String
@@ -46,6 +48,7 @@ struct ApplyStatusPresetIntent: AppIntent {
             .appendingPathComponent("status-presets.json")
 
         let data = try Data(contentsOf: presetsURL)
+
         let presets = try JSONDecoder().decode(
             [StatusPreset].self,
             from: data
@@ -57,22 +60,15 @@ struct ApplyStatusPresetIntent: AppIntent {
             throw StatusPresetIntentError.presetNotFound(name)
         }
 
-        let config = preset.config
-
-        try await Task.detached(priority: .userInitiated) {
-            try StatusBarStore.shared.apply(config) { line in
-                NSLog("[Samae] [statusbar-intent] %@", line)
-            }
-        }.value
+        try StatusBarStore.shared.apply(preset.config) { line in
+            NSLog("[Samae] [statusbar-intent] %@", line)
+        }
 
         RespringBridge.request()
 
         return .result(
-            dialog: IntentDialog(
-                stringLiteral: "Applied \(preset.name) and requested a SpringBoard refresh."
-            )
+            dialog: "Applied \(preset.name)."
         )
     }
 }
-
 
