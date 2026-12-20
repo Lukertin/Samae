@@ -1,3 +1,4 @@
+
 // SPDX-License-Identifier: GPL-3.0-only
 //
 //  AppSoundsView.swift
@@ -16,8 +17,10 @@ struct AppSoundsView: View {
 
     private var filtered: [AppSoundApp] {
         guard !query.isEmpty else { return apps }
-        return apps.filter { $0.name.localizedCaseInsensitiveContains(query)
-                          || $0.bundleID.localizedCaseInsensitiveContains(query) }
+        return apps.filter {
+            $0.name.localizedCaseInsensitiveContains(query)
+                || $0.bundleID.localizedCaseInsensitiveContains(query)
+        }
     }
 
     var body: some View {
@@ -40,7 +43,9 @@ struct AppSoundsView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(app.name).font(.body)
-                                Text(app.bundleID).font(.caption).foregroundStyle(.secondary)
+                                Text(app.bundleID)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 4)
                         }
@@ -106,7 +111,11 @@ struct AppSoundsDetailView: View {
             }
 
             if let loadError {
-                Section { Text(loadError).foregroundStyle(.red).themedCard() }
+                Section {
+                    Text(loadError)
+                        .foregroundStyle(.red)
+                        .themedCard()
+                }
             }
         }
         .navigationTitle(app.name)
@@ -115,16 +124,23 @@ struct AppSoundsDetailView: View {
         .task { await reload() }
         .refreshable { await reload() }
         .sheet(item: $pickerTarget) { target in
-            DocumentPicker(contentTypes: documentTypes) { url in
-                Task { await apply(url: url, to: target) }
-            }
+            DocumentPicker(
+                contentTypes: documentTypes,
+                onPick: { url in
+                    Task { await apply(url: url, to: target) }
+                }
+            )
         }
         .overlay(alignment: .bottom) {
             if let toast {
                 Text(toast)
                     .font(.footnote)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        .thinMaterial,
+                        in: RoundedRectangle(cornerRadius: 10)
+                    )
                     .padding(.bottom, 20)
                     .transition(.opacity)
             }
@@ -133,27 +149,50 @@ struct AppSoundsDetailView: View {
     }
 
     private var documentTypes: [UTType] {
-        [.audio, .mp3, .mpeg4Audio, .wav, .aiff, UTType("com.apple.coreaudio-format") ?? .audio]
+        [
+            .audio,
+            .mp3,
+            .mpeg4Audio,
+            .wav,
+            .aiff,
+            UTType("com.apple.coreaudio-format") ?? .audio
+        ]
     }
 
-    @ViewBuilder private func fileRow(_ file: AppSoundFile) -> some View {
+    @ViewBuilder
+    private func fileRow(_ file: AppSoundFile) -> some View {
         HStack(spacing: 10) {
             Button {
                 togglePlay(file)
             } label: {
-                Image(systemName: player.playingPath == file.path ? "stop.circle.fill" : "play.circle.fill")
-                    .font(.title2)
+                Image(
+                    systemName: player.playingPath == file.path
+                        ? "stop.circle.fill"
+                        : "play.circle.fill"
+                )
+                .font(.title2)
             }
             .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(file.fileName).font(.footnote).lineLimit(1).truncationMode(.middle)
+                Text(file.fileName)
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
                 Text("\(file.fileExtension.uppercased()) • \(sizeString(file.bytes))")
-                    .font(.caption).foregroundStyle(.secondary)
-                Text(file.relativePath).font(.caption2).foregroundStyle(.tertiary)
-                    .lineLimit(1).truncationMode(.middle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Text(file.relativePath)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
+
             Spacer(minLength: 0)
+
             if busyPath == file.path {
                 ProgressView()
             } else {
@@ -161,13 +200,20 @@ struct AppSoundsDetailView: View {
                     Button {
                         pickerTarget = file
                     } label: {
-                        Label(L("Replace with file"), systemImage: "arrow.down.doc")
+                        Label(
+                            L("Replace with file"),
+                            systemImage: "arrow.down.doc"
+                        )
                     }
+
                     if AppSoundsStore.hasBackup(for: file, in: app) {
                         Button(role: .destructive) {
                             Task { await restore(file) }
                         } label: {
-                            Label(L("Restore original"), systemImage: "arrow.uturn.backward")
+                            Label(
+                                L("Restore original"),
+                                systemImage: "arrow.uturn.backward"
+                            )
                         }
                     }
                 } label: {
@@ -183,10 +229,12 @@ struct AppSoundsDetailView: View {
     private func reload() async {
         loading = true
         defer { loading = false }
+
         do {
             let found = try await Task.detached(priority: .userInitiated) {
                 try AppSoundsStore.scan(app)
             }.value
+
             files = found
             loadError = nil
         } catch {
@@ -195,18 +243,27 @@ struct AppSoundsDetailView: View {
     }
 
     private func togglePlay(_ file: AppSoundFile) {
-        if player.playingPath == file.path { player.stop(); return }
-        guard let data = try? Hotd0g.readOptional(file.path), let bytes = data else { return }
+        if player.playingPath == file.path {
+            player.stop()
+            return
+        }
+
+        guard let bytes = try? Hotd0g.readOptional(file.path) else {
+            return
+        }
+
         player.toggle(path: file.path, data: bytes)
     }
 
     private func apply(url: URL, to file: AppSoundFile) async {
         busyPath = file.path
         defer { busyPath = nil }
+
         do {
             try await Task.detached(priority: .userInitiated) {
                 try AppSoundsStore.replace(file, with: url, in: app)
             }.value
+
             showToast(L("Replaced."))
             await reload()
         } catch {
@@ -217,10 +274,12 @@ struct AppSoundsDetailView: View {
     private func restore(_ file: AppSoundFile) async {
         busyPath = file.path
         defer { busyPath = nil }
+
         do {
             try await Task.detached(priority: .userInitiated) {
                 try AppSoundsStore.restore(file, in: app)
             }.value
+
             showToast(L("Restored."))
             await reload()
         } catch {
@@ -229,15 +288,23 @@ struct AppSoundsDetailView: View {
     }
 
     private func showToast(_ text: String) {
-        withAnimation(.easeOut(duration: 0.2)) { toast = text }
+        withAnimation(.easeOut(duration: 0.2)) {
+            toast = text
+        }
+
         Task {
             try? await Task.sleep(nanoseconds: 1_600_000_000)
-            withAnimation(.easeIn(duration: 0.2)) { toast = nil }
+            withAnimation(.easeIn(duration: 0.2)) {
+                toast = nil
+            }
         }
     }
 
     private func sizeString(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        ByteCountFormatter.string(
+            fromByteCount: bytes,
+            countStyle: .file
+        )
     }
 }
 
@@ -248,18 +315,35 @@ private struct DocumentPicker: UIViewControllerRepresentable {
     let onPick: (URL) -> Void
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let vc = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: true)
+        let vc = UIDocumentPickerViewController(
+            forOpeningContentTypes: contentTypes,
+            asCopy: true
+        )
         vc.allowsMultipleSelection = false
         vc.delegate = context.coordinator
         return vc
     }
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
-    func makeCoordinator() -> Coord { Coord(onPick: onPick) }
+
+    func updateUIViewController(
+        _ uiViewController: UIDocumentPickerViewController,
+        context: Context
+    ) {}
+
+    func makeCoordinator() -> Coord {
+        Coord(onPick: onPick)
+    }
 
     final class Coord: NSObject, UIDocumentPickerDelegate {
         let onPick: (URL) -> Void
-        init(onPick: @escaping (URL) -> Void) { self.onPick = onPick }
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+
+        init(onPick: @escaping (URL) -> Void) {
+            self.onPick = onPick
+        }
+
+        func documentPicker(
+            _ controller: UIDocumentPickerViewController,
+            didPickDocumentsAt urls: [URL]
+        ) {
             guard let url = urls.first else { return }
             onPick(url)
         }
