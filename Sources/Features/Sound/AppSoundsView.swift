@@ -101,10 +101,15 @@ struct AppSoundsDetailView: View {
                     .foregroundStyle(.secondary)
                     .themedCard()
             } else {
-                Section(L("Audio files")) {
-                    ForEach(files) { file in
-                        fileRow(file).themedCard()
-                    }
+                Section {
+    ForEach(files) { file in
+        fileRow(file).themedCard()
+    }
+} header: {
+    Text(L("Audio files"))
+} footer: {
+    Text(L("Supported formats: caf, aif, m4a, m4r, wav, mp3, aac."))
+}    }
                 } footer: {
                     Text(L("Supported formats: caf, aif, m4a, m4r, wav, mp3, aac."))
                 }
