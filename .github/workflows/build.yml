@@ -1,5 +1,38 @@
 
-name: Build IPA
+
+
+      - name: Build IPA
+        id: build
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 'MARKETING_VERSION:' project.yml | awk '{print $2}' | tr -d '"')
+          VERSION="${VERSION:-0.1.0}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          set +e
+          xcodebuild -project Samae.xcodeproj -scheme Samae \
+            -configuration Release -sdk iphoneos ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          echo ""
+          echo "========== BUILD ERRORS =========="
+          grep -n -B 3 -A 5 "error:" "$RUNNER_TEMP/xcodebuild.log" || true
+          echo "========== END BUILD ERRORS =========="
+
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            exit "$BUILD_STATUS"
+          fi
+
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/build/Samae.app" "$RUNNER_TEMP/ipa/Payload/"
+          IPA_PATH="$RUNNER_TEMP/Samae_${VERSION}.ipa"
+          (cd "$RUNNER_TEMP/ipa" && zip -qr "$IPA_PATH" Payload)
+          echo "ipa=$IPA_PATH" >> "$GITHUB_OUTPUT"
 
 on:
   push:
